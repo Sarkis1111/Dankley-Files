@@ -24,6 +24,7 @@
   *{box-sizing:border-box}
   body,body *{text-transform:uppercase!important;font-weight:700!important;font-style:normal!important}
   html,body{margin:0;padding:0;background:var(--cream);color:var(--ink);font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";-webkit-font-smoothing:antialiased}
+  html,body{overflow-x:hidden;max-width:100%;-webkit-text-size-adjust:100%}
   a{color:inherit;text-decoration:none}
   img{display:block;max-width:100%}
 
@@ -40,12 +41,11 @@
     padding: 16px 32px;
   }
   .topbar .logo{
-    font-size:28px;letter-spacing:.02em;
-    font-weight:500;color:var(--cream);
-    text-decoration: underline;
-    text-decoration-color: var(--terracotta);
-    text-decoration-thickness: 2px;
-    text-underline-offset: 6px;
+    display:inline-flex;align-items:center;
+    line-height:0;
+  }
+  .topbar .logo img{
+    height:64px;width:auto;display:block;
   }
   .topbar nav{display:flex;gap:32px;align-items:center;
     font-size:12px;letter-spacing:.18em;text-transform:uppercase;font-weight:500;color:var(--cream)}
@@ -106,8 +106,8 @@
   .hero::before{content:none}
 
   /* Animated background - circles that react to the pointer */
-  .hero-bg{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:0}
-  .hero-bg canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .hero-bg{position:absolute;top:0;left:0;right:0;bottom:0;width:100%;height:100%;pointer-events:none;overflow:hidden;z-index:0}
+  .hero-bg canvas{position:absolute;top:0;left:0;right:0;bottom:0;width:100%;height:100%;display:block}
   .hero-inner{position:relative;z-index:2}
   /* With reduced motion, keep the skyline visible but the script slows the
      scroll speed down to near-zero (see skyline JS) so it's still a static
@@ -852,7 +852,7 @@
 <!-- ================== TOP BAR ================== -->
 <header class="topbar">
   <div class="topbar-inner">
-    <a href="#" class="logo">Dankley</a>
+    <a href="#" class="logo" aria-label="Dankley"><img src="Dankley Logo.png" alt="Dankley" /></a>
     <nav>
       <a href="#">Shop</a>
       <a href="#">Specials</a>
@@ -1558,8 +1558,14 @@
   function resize(){
     var r = hero.getBoundingClientRect();
     heroW = r.width; heroH = r.height;
-    canvas.width = heroW * dpr;
-    canvas.height = heroH * dpr;
+    // Fallback: if we have no hero size yet (iOS initial layout quirk), use
+    // viewport width and a sensible default; a follow-up resize will correct.
+    if(heroW < 10 || heroH < 10){
+      heroW = window.innerWidth || document.documentElement.clientWidth || 400;
+      heroH = Math.max(360, (window.innerHeight || 600) * 0.75);
+    }
+    canvas.width = Math.floor(heroW * dpr);
+    canvas.height = Math.floor(heroH * dpr);
     canvas.style.width = heroW + 'px';
     canvas.style.height = heroH + 'px';
     heroCtx.setTransform(dpr,0,0,dpr,0,0);
@@ -1567,8 +1573,10 @@
     if(evCanvas){
       var er = evCanvas.getBoundingClientRect();
       EW = er.width; EH = er.height;
-      evCanvas.width = EW * dpr;
-      evCanvas.height = EH * dpr;
+      if(EW < 10){ EW = window.innerWidth || 400; }
+      if(EH < 10){ EH = 80; }
+      evCanvas.width = Math.floor(EW * dpr);
+      evCanvas.height = Math.floor(EH * dpr);
       evCanvas.style.width = EW + 'px';
       evCanvas.style.height = EH + 'px';
       evCtx.setTransform(dpr,0,0,dpr,0,0);
@@ -2147,6 +2155,11 @@
   });
   resize();
   drawOnce();                           // paint immediately (non-rAF)
+  // iOS safety: re-measure & redraw a few times shortly after load in case the
+  // initial layout, URL bar collapse, or font loading changed the hero size.
+  setTimeout(function(){ resize(); drawOnce(); }, 100);
+  setTimeout(function(){ resize(); drawOnce(); }, 500);
+  setTimeout(function(){ resize(); drawOnce(); }, 1500);
   requestAnimationFrame(step);          // then start the animation loop
 
   function drawOnce(){
